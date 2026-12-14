@@ -94,7 +94,15 @@ class MelisCmsPageScriptEditorToolSiteEditionController extends MelisAbstractAct
         }
 
         $siteId = $this->params('siteId');
-            
+
+        /**
+         * Un script de site s'exécute sur toutes les pages du site : en plus du droit
+         * d'outil, accès à la page racine du site requis (ACL d'arbre).
+         */
+        if (! $this->getServiceManager()->get('MelisCmsPageScriptEditorService')->canAccessSiteScripts($siteId)) {
+            return new JsonModel(['success' => 0, 'textTitle' => '', 'textMessage' => 'tr_meliscore_microservice_api_key_no_access', 'errors' => [], 'datas' => []]);
+        }
+
         $eventDatas = array('siteId' => $siteId);
         $this->getEventManager()->trigger('meliscms_site_save_script_start', null, $eventDatas);
         $scriptSuccess = 1;
