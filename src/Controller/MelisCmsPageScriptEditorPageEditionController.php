@@ -85,6 +85,14 @@ class MelisCmsPageScriptEditorPageEditionController extends MelisAbstractActionC
 
         $idPage = $this->params()->fromRoute('idPage', $this->params()->fromQuery('idPage', ''));
 
+        /**
+         * En plus du droit d'outil, contrôle de périmètre par page (ACL d'arbre, même règle
+         * que la sauvegarde de page CMS). canAccessPage couvre aussi l'existence de la page.
+         */
+        if (! $this->getServiceManager()->get('MelisCmsRights')->canAccessPage((int) $idPage)) {
+            return new JsonModel(['success' => 0, 'textTitle' => '', 'textMessage' => 'tr_meliscore_microservice_api_key_no_access', 'errors' => [], 'datas' => []]);
+        }
+
         $eventDatas = array('idPage' => $idPage);
         $this->getEventManager()->trigger('meliscms_page_save_script_start', null, $eventDatas);
         $scriptSuccess = 1;

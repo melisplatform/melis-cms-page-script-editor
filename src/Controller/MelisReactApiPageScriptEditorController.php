@@ -42,6 +42,8 @@ class MelisReactApiPageScriptEditorController extends MelisAbstractActionControl
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         try {
             $idPage = (int) $this->params()->fromQuery('idPage', 0);
+            /** Périmètre par page. */
+            if ($deny = $this->denyUnlessPagePerimeter($idPage)) { return $deny; }
             $db = $this->getServiceManager()->get('Laminas\Db\Adapter\AdapterInterface');
             $rows = iterator_to_array($db->query(
                 'SELECT mcs_head_top, mcs_head_bottom, mcs_body_bottom, mcs_date_edition
@@ -72,6 +74,11 @@ class MelisReactApiPageScriptEditorController extends MelisAbstractActionControl
             $body = json_decode((string) $this->getRequest()->getContent(), true) ?: [];
             $idPage = (int) ($body['idPage'] ?? 0);
             if ($idPage <= 0) { return $this->json(['success' => false, 'error' => 'idPage requis'], 400); }
+            /**
+             * En plus du droit d'outil, contrôle de périmètre par page (ACL d'arbre, même
+             * règle que la sauvegarde de page CMS).
+             */
+            if ($deny = $this->denyUnlessPagePerimeter($idPage)) { return $deny; }
             $headTop    = (string) ($body['headTop'] ?? '');
             $headBottom = (string) ($body['headBottom'] ?? '');
             $bodyBottom = (string) ($body['bodyBottom'] ?? '');
@@ -90,6 +97,20 @@ class MelisReactApiPageScriptEditorController extends MelisAbstractActionControl
         } catch (\Throwable $e) {
             return $this->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Contrôle de périmètre par page — MelisCmsRights::canAccessPage (breadcrumb → couvre
+     * l'existence de la page).
+     */
+    private function denyUnlessPagePerimeter(int $idPage): ?HttpResponse
+    {
+        try {
+            if ($this->getServiceManager()->get('MelisCmsRights')->canAccessPage($idPage)) {
+                return null;
+            }
+        } catch (\Throwable) {}
+        return $this->json(['success' => false, 'error' => 'Forbidden'], 403);
     }
 
     private function json(array $data, int $status = 200): HttpResponse
