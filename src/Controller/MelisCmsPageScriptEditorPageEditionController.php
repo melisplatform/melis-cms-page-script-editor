@@ -87,12 +87,19 @@ class MelisCmsPageScriptEditorPageEditionController extends MelisAbstractActionC
         $idPage = $this->params()->fromRoute('idPage', $this->params()->fromQuery('idPage', ''));
 
         // Nothing from the Scripts tab in this request (page creation, which has no Scripts tab): nothing to
-        // save. canAccessPage(0) below failed and the whole page creation answered « La création a échoué »
-        // though the page was created (Mantis #0011371)
+        // save (Mantis #0011371)
         $posted = $this->getRequest()->isPost() ? $this->getRequest()->getPost()->toArray() : [];
         $scriptFields = ['mcs_head_top', 'mcs_head_bottom', 'mcs_body_bottom', 'mcse_exclude_site_scripts'];
         if ((int) $idPage <= 0 || !array_intersect_key($posted, array_flip($scriptFields))) {
             return new JsonModel(['success' => 1, 'errors' => []]);
+        }
+
+        /**
+         * En plus du droit d'outil, contrôle de périmètre par page (ACL d'arbre, même règle
+         * que la sauvegarde de page CMS). canAccessPage couvre aussi l'existence de la page.
+         */
+        if (! $this->getServiceManager()->get('MelisCmsRights')->canAccessPage((int) $idPage)) {
+            return new JsonModel(['success' => 0, 'textTitle' => '', 'textMessage' => 'tr_meliscore_microservice_api_key_no_access', 'errors' => [], 'datas' => []]);
         }
 
         $eventDatas = array('idPage' => $idPage);
